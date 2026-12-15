@@ -1,0 +1,49 @@
+---
+- name: Настройка сайта Nginx через Ansible
+  hosts: localhost
+  connection: local
+  become: yes
+
+  vars:
+    app_name: "мой сайт"
+    root_dir: "/var/www/my_site"
+    nginx_port: 8080
+
+  tasks:
+    - name: Создать каталог для сайта
+      file:
+        path: "{{ root_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Создать HTML-страницу из шаблона
+      template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        mode: '0644'
+
+    - name: Создать конфиг Nginx из шаблона
+      template:
+        src: templates/nginx.conf.j2
+        dest: /etc/nginx/sites-available/my_site.conf
+        mode: '0644'
+      notify: Перезагрузить Nginx
+
+    - name: Активировать конфиг (симлинк)
+      file:
+        src: /etc/nginx/sites-available/my_site.conf
+        dest: /etc/nginx/sites-enabled/my_site.conf
+        state: link
+      notify: Перезагрузить Nginx
+
+    - name: Удалить дефолтный конфиг
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Перезагрузить Nginx
+
+  handlers:
+    - name: Перезагрузить Nginx
+      service:
+        name: nginx
+        state: reloaded
